@@ -99,3 +99,97 @@ Librarian → 1 Catalogue
 `findBorrowable(catalogueNumber)` can return a `BorrowableItem`, or `null` for a
 reference-only item, with no cast or `instanceof`, and `findItem` still finds
 either kind.
+
+## Question 2: Scenario walk-through
+
+> *A member places a hold on an item that is currently on loan.*
+
+**Inputs:** Alice (member `M1`) has *Clean Architecture* (a `Book`, catalogue
+number `B-1`) on loan. Bob (member `M2`) is logged in and asks for a hold on
+`B-1`.
+
+**Pass 1.** The first draft came from Question 1's noun–verb analysis. It had
+`Catalogue.findItem` only, did not model loans, and stored holds nowhere.
+
+1. Bob asks for a hold on `B-1`. `Member` (Bob) is responsible, but needs the
+   item object. He asks `Catalogue.findItem("B-1")`, which returns an `Item`.
+2. **Gap:** `Item` has no hold operation, and it must not have one, because
+   reference-only items can't be held. **Fix:** `Catalogue` keeps borrowable and
+   reference items in separate maps and gains
+   `findBorrowable(catalogueNumber) : BorrowableItem`, which returns `null` for a
+   reference-only item. Start again.
+
+**Pass 2.**
+
+1. `Catalogue.findBorrowable("B-1")` returns the `Book`.
+2. `bob.placeHold(book, today)` asks the book to `addHold(bob, today)`.
+3. **Gap:** the specification only allows holds on items that are on loan, and
+   nothing knows whether `B-1` is. **Fix:** add a `Loan` (borrower and due
+   date), a `currentLoan` field and `isOnLoan()` on `BorrowableItem`.
+   `lendTo` sets the field and `returnItem` clears it. Start again.
+
+**Pass 3.**
+
+1. and 2. As before.
+3. `book.isOnLoan()` returns `true`, because `currentLoan` is Alice's loan.
+4. The book creates a `Hold` for Bob.
+5. **Gap:** nothing remembers the hold. The candidates were Bob (a list of his
+   holds), Alice's `Loan`, and the item itself. The hold is needed again when the
+   book comes back, to find who is next in line. At that moment the item is
+   the object that exists and is easy to find. The `Loan` ends at the return,
+   and searching every `Member`'s holds for `B-1` would be awkward. **Fix:**
+   `BorrowableItem` keeps `holds : List<Hold>` in the order they were placed.
+   `Hold` records `member`, to know who is next, and `placedOn`. Start again.
+
+**Pass 4.**
+
+1. `Catalogue.findBorrowable("B-1")` returns the book. (`Catalogue`)
+2. `bob.placeHold(book, today)` calls `book.addHold(bob, today)`. (`Member` →
+   `BorrowableItem`)
+3. `book.isOnLoan()` returns `true`. (`BorrowableItem`, using its `Loan`)
+4. The book checks that Bob isn't the current borrower
+   (`currentLoan.getBorrower()`) and isn't already in the queue
+   (`Hold.getMember()` for each hold). (`BorrowableItem`, `Loan`, `Hold`)
+5. The book creates `Hold(bob, today)`, adds it to the end of `holds`, and
+   returns it. (`BorrowableItem` → `Hold`)
+6. `placeHold` returns the `Hold`, so the system can confirm the hold to Bob,
+   along with his place in the queue. (`Member`)
+
+Pass 4 needed no changes, so the design has **stabilized**. The diagram from
+Question 1 is this final version. The failure paths are covered by the same
+classes:
+
+- A reference-only item: `findBorrowable` returns `null`, so there is nothing to
+  hold.
+- An item that isn't on loan: `addHold` refuses, because the member can simply
+  borrow it.
+- Alice holding her own book, or Bob holding twice: step 4 refuses.
+
+Holds pay off at the return. `returnItem` clears the loan, and `lendTo` only
+lets the first member in `holds` borrow the item next.
+
+### Who should know whether an item is currently on loan?
+
+1. **The item (`BorrowableItem`, through `currentLoan`). This is my choice.**
+   - *Makes easy:* the object you already have answers directly. `addHold` can
+     enforce "only while on loan" by itself, with no collaborators. Loan state
+     sits next to the hold queue it decides about.
+   - *Makes awkward:* loan state is spread across every item in the catalogue.
+     Answering "which loans are overdue?" or "what does Alice have out?" means
+     scanning all items. If `Member` also kept a list of its loans, the two
+     would have to be kept in sync.
+2. **A central loan register** (in `Library`, or a `LoanRegister` class mapping
+   catalogue number to `Loan`).
+   - *Makes easy:* one place answers every loan question, including reports
+     across items and members. Items become simple data that never change.
+   - *Makes awkward:* every "is this on loan?" check has to go through the
+     register, so it must be passed to anything that asks. The item can no
+     longer enforce its own hold rule. The register tends to collect more and
+     more responsibilities and grow into a god class.
+3. **The member** (each `Member`'s list of loans). I rejected this: "is `B-1` on
+   loan?" would mean searching every member.
+
+Every question this specification asks is about **one item** ("can I hold
+this?"), so the item should know. If the library later wants reports such as
+overdue lists, a register can be added as an index that `lendTo` and
+`returnItem` keep up to date.
