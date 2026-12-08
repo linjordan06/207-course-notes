@@ -22,8 +22,33 @@ interface Chargeable {
   + charge() : void
 }
 
-' TODO: add "abstract class Vehicle", "class Car", and "class ElectricCar"
-'       (with their fields and methods), then add the arrows between all four
-'       types.
+' Vehicle is abstract, and so is maxSpeed ({abstract} renders it in italics).
+' make is protected (#), so subclasses can read it.
+abstract class Vehicle {
+  # make : String
+  + Vehicle(make : String)
+  + {abstract} maxSpeed() : int
+}
+
+class Car {
+  + Car(make : String)
+  + maxSpeed() : int
+}
+
+' batteryLevel is private (-); charge() comes from Chargeable.
+class ElectricCar {
+  - batteryLevel : int
+  + ElectricCar(make : String)
+  + maxSpeed() : int
+  + charge() : void
+}
+
+' Generalization (solid line, hollow triangle): Car extends Vehicle, and
+' ElectricCar extends Car.
+Vehicle <|-- Car
+Car <|-- ElectricCar
+
+' Realization (dashed line, hollow triangle): ElectricCar implements Chargeable.
+Chargeable <|.. ElectricCar
 
 @enduml
