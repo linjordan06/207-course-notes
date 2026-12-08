@@ -20,6 +20,11 @@ hide empty members
 ' (Putting the parent/interface on the LEFT of the arrow keeps it on top, which
 '  is the convention used in these notes.)
 
+' The reasoning behind this diagram (noun-verb analysis, the scenario
+' walk-through and the trade-offs) is in exercises/written/ch08-program-specification.md.
+
+' ---------------------------------------------------------------- items
+
 abstract class Item {
   - title : String
   - catalogueNumber : String
@@ -27,19 +32,124 @@ abstract class Item {
   + getCatalogueNumber() : String
 }
 
-' TODO: add boxes for Book and DVD. What differs between them — a whole class,
-'       or just the value of a loan-period field?
+' Borrowing is a separate branch of the hierarchy, not something every Item can
+' do: a reference-only item has no lendTo/addHold method at all, instead of one
+' that throws. It is an abstract class rather than a "Borrowable" interface
+' because borrowing comes with state (the loan period, the current loan and the
+' hold queue) that an interface could not hold, and every borrowable thing in
+' the specification is an Item, so there is no second hierarchy to cut across.
+abstract class BorrowableItem {
+  - loanPeriodDays : int
+  - currentLoan : Loan
+  - holds : List<Hold>
+  # BorrowableItem(title : String, catalogueNumber : String, loanPeriodDays : int)
+  + getLoanPeriodDays() : int
+  + isOnLoan() : boolean
+  + lendTo(member : Member, today : LocalDate) : Loan
+  + returnItem(today : LocalDate) : void
+  + addHold(member : Member, today : LocalDate) : Hold
+}
 
-' TODO: reference-only items cannot be borrowed at all. Decide how to say that
-'       in the diagram: a subclass, or an interface (e.g. "Borrowable") that
-'       only some items realize?
+' Books and DVDs differ only in the length of the loan, so that difference is a
+' field value in BorrowableItem (passed up through the constructor), not an
+' overridden method. They stay as classes only because the specification names
+' them as kinds of item.
+class Book {
+  - {static} LOAN_PERIOD_DAYS : int = 21
+  + Book(title : String, catalogueNumber : String)
+}
 
-' TODO: add Member and Librarian. What do they have in common? Add the common
-'       supertype if you think one is warranted.
+class DVD {
+  - {static} LOAN_PERIOD_DAYS : int = 7
+  + DVD(title : String, catalogueNumber : String)
+}
 
-' TODO: add whatever represents a hold, and connect it to the classes that need
-'       to know about it.
+class ReferenceItem {
+  + ReferenceItem(title : String, catalogueNumber : String)
+}
 
-' TODO: add the arrows between all of your types.
+' --------------------------------------------------- loans and holds
+
+' One borrowing of one item: who has it and when it is due back.
+class Loan {
+  - borrower : Member
+  - dueDate : LocalDate
+  + getBorrower() : Member
+  + getDueDate() : LocalDate
+  + isOverdue(today : LocalDate) : boolean
+}
+
+' A member's place in an item's queue. The item keeps its holds in order, so
+' when it comes back the next member in line is easy to find.
+class Hold {
+  - member : Member
+  - placedOn : LocalDate
+  + getMember() : Member
+  + getPlacedOn() : LocalDate
+}
+
+' ------------------------------------------------------------- people
+
+' No common supertype for Member and Librarian: the specification gives them no
+' shared state or behaviour (only members are said to log in, and only with a
+' member number). Librarian does NOT extend Member either: a librarian is not
+' necessarily a borrower and should not inherit holds and late fees.
+class Member {
+  - memberNumber : String
+  - lateFee : double
+  + getMemberNumber() : String
+  + borrow(item : BorrowableItem, today : LocalDate) : Loan
+  + placeHold(item : BorrowableItem, today : LocalDate) : Hold
+  + getLateFee() : double
+  + chargeLateFee(amount : double) : void
+  + clearLateFee() : void
+}
+
+class Librarian {
+  - catalogue : Catalogue
+  + addItem(item : ReferenceItem) : void
+  + addItem(item : BorrowableItem) : void
+  + waiveLateFee(member : Member) : void
+}
+
+' ---------------------------------------------------- the collections
+
+' Keeping the two kinds of item apart lets the catalogue hand out a
+' BorrowableItem by number without casting or instanceof. It also enforces that
+' catalogue numbers are unique across both maps.
+class Catalogue {
+  - referenceItems : Map<String, ReferenceItem>
+  - borrowableItems : Map<String, BorrowableItem>
+  + addItem(item : ReferenceItem) : void
+  + addItem(item : BorrowableItem) : void
+  + findItem(catalogueNumber : String) : Item
+  + findBorrowable(catalogueNumber : String) : BorrowableItem
+}
+
+class Library {
+  - catalogue : Catalogue
+  - members : Map<String, Member>
+  + logIn(memberNumber : String) : Member
+  + getCatalogue() : Catalogue
+}
+
+' ------------------------------------------------------------- arrows
+
+' Generalization (solid line, hollow triangle): Child extends Parent.
+Item <|-- BorrowableItem
+Item <|-- ReferenceItem
+BorrowableItem <|-- Book
+BorrowableItem <|-- DVD
+
+' Associations (a field of that type), with multiplicities.
+Library --> "1" Catalogue : catalogue
+Library --> "*" Member : members
+Librarian --> "1" Catalogue : catalogue
+Catalogue --> "*" ReferenceItem : referenceItems
+Catalogue --> "*" BorrowableItem : borrowableItems
+BorrowableItem --> "0..1" Loan : currentLoan
+BorrowableItem --> "*" Hold : holds
+Loan --> "1" Member : borrower
+Hold --> "1" Member : member
 
 @enduml
