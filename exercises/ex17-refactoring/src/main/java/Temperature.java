@@ -18,11 +18,13 @@ public class Temperature {
   private final double celsius;
 
   /**
-   * Creates a Temperature from a value in degrees Celsius.
+   * Creates a Temperature from a value in degrees Celsius. Private so callers go
+   * through {@link #fromCelsius(double)} or {@link #fromFahrenheit(double)},
+   * whose names say which scale the number is in.
    *
    * @param celsius the temperature in degrees Celsius
    */
-  public Temperature(double celsius) {
+  private Temperature(double celsius) {
     this.celsius = celsius;
   }
 
@@ -51,8 +53,7 @@ public class Temperature {
    * @return a Temperature representing that value
    */
   public static Temperature fromCelsius(double celsius) {
-    // TODO: return a Temperature for this Celsius value.
-    return null;
+    return new Temperature(celsius);
   }
 
   /**
@@ -63,8 +64,6 @@ public class Temperature {
    * @return a Temperature representing that value
    */
   public static Temperature fromFahrenheit(double fahrenheit) {
-    // TODO: convert Fahrenheit to Celsius, (fahrenheit - 32) * 5 / 9, and return
-    //       a Temperature for it.
-    return null;
+    return new Temperature((fahrenheit - 32) * 5 / 9);
   }
 }
