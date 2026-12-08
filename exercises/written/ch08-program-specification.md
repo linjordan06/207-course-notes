@@ -193,3 +193,71 @@ Every question this specification asks is about **one item** ("can I hold
 this?"), so the item should know. If the library later wants reports such as
 overdue lists, a register can be added as an index that `lendTo` and
 `returnItem` keep up to date.
+
+## Question 3: From a user story to a use case
+
+> **User story:** As a student, I want to reserve an available study room for a
+> particular time so that my group has a place to meet.
+
+**Use Case: Reserve a Study Room**
+
+**Primary actor:** Student
+
+**Preconditions:**
+
+* The student is signed in.
+* The student has selected a room, a date and a time.
+
+**Trigger:** The student asks to reserve the selected room for the selected date
+and time.
+
+**Success outcome:** A reservation of that room, at that date and time, is
+recorded for the student. No one else can reserve the room for an overlapping
+time. The student sees a confirmation showing the room, date and time.
+
+**Main success scenario:**
+
+1. The student asks to reserve the selected room for the selected date and time.
+2. The system checks that the room has no reservation overlapping that time.
+3. The system records the reservation for the student.
+4. The system shows the student a confirmation with the room, date and time.
+
+**Extensions:**
+
+* **2a.** The room has become unavailable for that time since the student
+  selected it, for example because someone else reserved it first.
+  1. The system tells the student that the room is no longer available at that
+     time, and invites them to choose another time or room.
+  2. No reservation is recorded and the system's state does not change. The use
+     case ends.
+* **3a.** The system cannot record the reservation, for example because the
+  booking service is unreachable.
+  1. The system tells the student that the room was **not** reserved and that
+     they may try again.
+  2. No reservation is recorded, so the room stays available to everyone. The
+     use case ends.
+
+### Reviewing the draft
+
+* **One user goal?** Yes: reserving one room for one time. Searching for rooms,
+  and cancelling or changing a booking, are separate use cases.
+* **Preconditions are facts, not hidden steps?** Yes. "Is signed in" and "has
+  selected a room, date and time" describe the state at the start. Signing in
+  and choosing a room happen before this use case begins.
+* **Each step is an actor action or an observable system responsibility?** Yes.
+  Step 1 is the student's action, and steps 2–4 are things the system does or
+  shows.
+* **Failure paths kept apart from the success path?** Yes. Both live under
+  Extensions, each tied to the step where it can happen (2a, 3a).
+* **Is the success outcome testable?** Yes. After a success, the reservation
+  exists, a second reservation for an overlapping time is refused, and the
+  confirmation shows the room, date and time.
+* **No premature commitment to UI widgets, classes, methods or databases?** Yes.
+  It says "asks to reserve" rather than "clicks the Book button". It says
+  "records the reservation" rather than naming a table or a DAO.
+
+**Scope check.** "Manage all of my room bookings" is an epic: it holds several
+goals (reserve, view, change, cancel), each its own use case. "Build the
+room-booking form" is a task: it names a piece of UI, not a user or a benefit.
+"Reserve an available study room for a particular time" sits between them. It
+is one goal that one person can carry through to working, testable behaviour.
